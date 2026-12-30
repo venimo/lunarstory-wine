@@ -9,7 +9,7 @@ A release of the runtime must include the exact source archive it was built from
 | DXVK (from the same archive) | zlib | https://github.com/doitsujin/dxvk |
 | MoltenVK | Apache-2.0 | https://github.com/KhronosGroup/MoltenVK |
 | FreeType | FTL | https://freetype.org/ |
-| GnuTLS (with its own libtasn1) | LGPL-2.1-or-later | https://gnutls.org/ |
+| GnuTLS, libtasn1 | LGPL-2.1-or-later | https://gnutls.org/ |
 | Nettle, GMP, libunistring (inside GnuTLS) | LGPL-3.0-or-later / GPL-2.0-or-later | https://www.gnu.org/software/ |
 
 The runtime contains `VERSIONS.txt` with the exact library versions and `licenses/` with the texts shipped by each package.

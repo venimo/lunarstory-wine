@@ -28,7 +28,11 @@ jobs:
       - uses: actions/checkout@v4
       - timeout-minutes: 12
         run: bash scripts/install-tools.sh
-      - timeout-minutes: 25
+      - uses: actions/cache@v4
+        id: deps
+        with: { path: work/deps, key: "deps-${{ hashFiles('scripts/build-deps.sh', 'scripts/env.sh') }}" }
+      - if: steps.deps.outputs.cache-hit != 'true'
+        timeout-minutes: 25
         run: bash scripts/build-deps.sh
       - run: bash scripts/fetch.sh sources/wine
       - run: bash scripts/build-wine.sh

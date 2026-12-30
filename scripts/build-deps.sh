@@ -18,12 +18,14 @@ build() { # name-version configure-flags...
 get freetype 2.15.0 93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5 https://downloads.sourceforge.net/project/freetype/freetype2/2.15.0/freetype-2.15.0.tar.xz https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz
 get gmp 6.3.0 a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898 https://ftpmirror.gnu.org/gmp/gmp-6.3.0.tar.xz https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
 get nettle 4.0 3addbc00da01846b232fb3bc453538ea5468da43033f21bb345cb1e9073f5094 https://ftpmirror.gnu.org/nettle/nettle-4.0.tar.gz https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz
+get libtasn1 4.21.0 1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87 https://ftpmirror.gnu.org/libtasn1/libtasn1-4.21.0.tar.gz https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz
 get gnutls 3.8.14 7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.14.tar.xz
 get moltenvk 1.4.2 f95765a6229cb7b915990a2890ce12ebe36a730b021545d3d52ae69ce4c4024e https://github.com/KhronosGroup/MoltenVK/releases/download/v1.4.2/MoltenVK-macos.tar
 build freetype-2.15.0 --with-zlib=no --with-bzip2=no --with-png=no --with-harfbuzz=no --with-brotli=no
 build gmp-6.3.0 --enable-fat --build=x86_64-apple-darwin
 build nettle-4.0 --enable-fat --disable-documentation --disable-openssl
-build gnutls-3.8.14 --disable-doc --disable-tools --disable-tests --disable-cxx --disable-nls --disable-libdane --with-included-libtasn1 --with-included-unistring \
+build libtasn1-4.21.0 --disable-doc
+build gnutls-3.8.14 --disable-doc --disable-tools --disable-tests --disable-cxx --disable-nls --disable-libdane --with-included-unistring \
   --without-p11-kit --without-idn --without-tpm --without-tpm2 --without-brotli --without-zstd --without-zlib
 cd "$WORK/src"
 lib="$(find . -path '*dynamic*' -name libMoltenVK.dylib | head -1)"; lipo "$lib" -thin x86_64 -output "$DEPS/lib/libMoltenVK.dylib"
