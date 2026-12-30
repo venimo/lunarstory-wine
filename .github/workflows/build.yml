@@ -26,11 +26,14 @@ jobs:
     timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
-      - timeout-minutes: 30
-        run: brew install bison mingw-w64 llvm lld gettext pkgconf freetype gnutls molten-vk
+      - timeout-minutes: 12
+        env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_UPGRADE: 1, HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1 }
+        run: brew install --force-bottle bison mingw-w64 && x86_64-w64-mingw32-gcc --version && i686-w64-mingw32-gcc --version
+      - timeout-minutes: 25
+        run: bash scripts/build-deps.sh
       - run: bash scripts/fetch.sh sources/wine
       - run: bash scripts/build-wine.sh
-      - run: tar cJf work/install.tar.xz -C work install
+      - run: tar cJf work/install.tar.xz -C work install deps
       - uses: actions/upload-artifact@v4
         with: { name: wine-unbundled, path: work/install.tar.xz, retention-days: 7 }
   bundle:
@@ -39,7 +42,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: brew install freetype gnutls molten-vk
       - uses: actions/download-artifact@v4
         with: { name: dxvk, path: work/dxvk }
       - uses: actions/download-artifact@v4
