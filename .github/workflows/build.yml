@@ -27,8 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - timeout-minutes: 12
-        env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_UPGRADE: 1, HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1 }
-        run: brew install --force-bottle bison mingw-w64 && x86_64-w64-mingw32-gcc --version && i686-w64-mingw32-gcc --version
+        run: bash scripts/install-tools.sh
       - timeout-minutes: 25
         run: bash scripts/build-deps.sh
       - run: bash scripts/fetch.sh sources/wine
