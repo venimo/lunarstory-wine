@@ -1,24 +1,25 @@
 name: intel-wine
-# Why Wine does not start on an Intel Mac.
+# Why Wine does not start on an Intel Mac: with and without the graphics layer.
 on: { workflow_dispatch: { inputs: { run: { required: true, type: string } } } }
 permissions: { actions: read }
 jobs:
   wine:
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26-intel] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26-intel], vulkan: ["yes", "no"] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
+    timeout-minutes: 6
     steps:
       - uses: actions/download-artifact@v4
         with: { name: lunar-wine-macos-15, run-id: "${{ inputs.run }}", github-token: "${{ github.token }}" }
       - run: |
-          set +e; sysctl -n machdep.cpu.brand_string machdep.cpu.features machdep.cpu.leaf7_features; csrutil status
-          mkdir w; tar xJf lunar-wine-macos.tar.xz -C w --strip-components 1; d="$PWD/w"
-          file "$d/bin/wineloader"; codesign -dvv --entitlements - "$d/bin/wineloader" 2>&1 | head -30; otool -L "$d/bin/wineloader"; ls "$d/lib" "$d/lib/wine"
-          export WINEPREFIX="$PWD/prefix" DYLD_FALLBACK_LIBRARY_PATH="$d/lib:/usr/lib" WINEDLLPATH="$d/lib/wine" WINEDLLOVERRIDES="mscoree,mshtml=" 
-          "$d/bin/wineloader" --version; echo "version: $?"
-          WINEDEBUG=err+all,fixme+all,+process,+seh,+timestamp "$d/bin/wineloader" wineboot -i > log.txt 2>&1 & p=$!
-          for i in $(seq 60); do kill -0 $p 2>/dev/null || break; sleep 1; done; if kill -0 $p 2>/dev/null; then echo "HANGS after 60s"; else wait $p; echo "exit $? after ${i}s"; fi
-          ps -axo pid,pcpu,etime,command | grep -iE 'wine|\.exe' | grep -v grep
-          for q in $(pgrep -f 'wineloader|\.exe' | head -4); do echo "--- sample $q"; sudo sample $q 1 2>/dev/null | sed -n '/Call graph/,/Binary Images/p' | head -45; done
-          wc -l log.txt; grep -E 'err:|wine:' log.txt | sort | uniq -c | sort -rn | cut -c1-240 | head -25; echo "--- begin"; head -50 log.txt | cut -c1-240; echo "--- end"; tail -40 log.txt | cut -c1-240
-          "$d/bin/wineserver" -k; find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -iname '*wine*' 2>/dev/null | head -3 | while read c; do head -c 5000 "$c"; done; true
+          set +e; mkdir w; tar xJf lunar-wine-macos.tar.xz -C w --strip-components 1; d="$PWD/w"; [ "$VULKAN" = yes ] || rm "$d/lib/libMoltenVK.dylib"
+          export WINEPREFIX="$PWD/prefix" DYLD_FALLBACK_LIBRARY_PATH="$d/lib:/usr/lib" WINEDLLPATH="$d/lib/wine" WINEDLLOVERRIDES="mscoree,mshtml=" MVK_CONFIG_LOG_LEVEL=1
+          mkfifo pipe; head -c 6000000 pipe > log.txt & 
+          WINEDEBUG=err+all,+seh,+process,+module,+timestamp "$d/bin/wineloader" wineboot -i > pipe 2>&1 & p=$!
+          for i in $(seq 75); do kill -0 $p 2>/dev/null || break; sleep 1; done
+          if kill -0 $p 2>/dev/null; then echo "RESULT vulkan=$VULKAN HANGS"; else wait $p; echo "RESULT vulkan=$VULKAN exit $? after ${i}s"; fi
+          ls prefix/drive_c/windows/system32 2>/dev/null | wc -l; ps -axo pid,pcpu,command | grep -iE 'wine|\.exe' | grep -v grep | cut -c1-150
+          for q in $(ps -axo pid,command | grep -iE 'explorer\.exe|rundll32\.exe' | grep -v grep | awk '{print $1}'); do echo "--- maps $q"; sudo vmmap $q 2>/dev/null | grep -iE 'ntdll|MoltenVK|win32u|winemac|100000000|1000[0-9a-f]{5}-' | head -20; done
+          grep -vE 'trace:(module|process)' log.txt | grep -n -m1 'seh:' ; n=$(grep -nE 'code=c0000005|dispatch_exception|err:seh' log.txt | head -1 | cut -d: -f1); echo "first fault at line $n"
+          [ -n "$n" ] && sed -n "$((n>45?n-45:1)),$((n+45))p" log.txt | cut -c1-220
+          "$d/bin/wineserver" -k; true
+        env: { VULKAN: "${{ matrix.vulkan }}" }
