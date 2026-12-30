@@ -1,0 +1,73 @@
+From d8f6641eaa6902ba6905eb8fafa2240c8cd8b725 Mon Sep 17 00:00:00 2001
+From: Julian Zienert
+Date: Sat, 17 Oct 2026 10:54:31 +0200
+Subject: [PATCH] MSL: Alias the sampler of an overlapping combined image
+ sampler
+
+When combined image samplers share a binding in an argument buffer, the
+texture of each extra one becomes a local alias of the first, but its
+sampler had no alias, so the MSL used a sampler name that was never
+declared. Declare the sampler alias next to the texture alias.
+---
+ spirv_msl.cpp | 25 +++++++++++++++++++++++++
+ spirv_msl.hpp |  1 +
+ 2 files changed, 26 insertions(+)
+
+diff --git a/spirv_msl.cpp b/spirv_msl.cpp
+index f31bf8e5..5ad7fccc 100644
+--- a/spirv_msl.cpp
++++ b/spirv_msl.cpp
+@@ -20373,6 +20373,20 @@ void CompilerMSL::emit_argument_buffer_aliased_descriptor(const SPIRVariable &al
+ 	}
+ }
+ 
++void CompilerMSL::emit_argument_buffer_aliased_sampler(const SPIRVariable &aliased_var, const SPIRVariable &base_var)
++{
++	// A combined image sampler has no sampler variable of its own. Its sampler expression is derived from
++	// the texture name, and the aliased texture is a local variable, so the sampler must be one too.
++	auto &base_type = get_variable_data_type(base_var);
++	string base_sampler =
++	    base_type.basetype == SPIRType::SampledImage ? to_sampler_expression(base_var.self) : to_name(base_var.self);
++
++	string descriptor_storage = descriptor_address_space(aliased_var.self, aliased_var.storage, "");
++	statement(descriptor_storage, " auto &", to_sampler_expression(aliased_var.self), " = reinterpret_cast<",
++	          descriptor_storage, " ", sampler_type(get_variable_data_type(aliased_var), aliased_var.self, false),
++	          " &>(", base_sampler, ");");
++}
++
+ void CompilerMSL::analyze_argument_buffers()
+ {
+ 	// Gather all used resources and sort them out into argument buffers.
+@@ -20711,6 +20725,17 @@ void CompilerMSL::analyze_argument_buffers()
+ 				}
+ 				else
+ 					buffer_type.member_types.push_back(sampler_type_id);
++
++				if (resource.overlapping_var_id)
++				{
++					auto &entry_func = get<SPIRFunction>(ir.default_entry_point);
++					entry_func.fixup_hooks_in.push_back(
++					    [this, resource]()
++					    {
++						    emit_argument_buffer_aliased_sampler(*resource.var,
++							                                     this->get<SPIRVariable>(resource.overlapping_var_id));
++					    });
++				}
+ 			}
+ 			else
+ 			{
+diff --git a/spirv_msl.hpp b/spirv_msl.hpp
+index 913cb740..db7e7de4 100644
+--- a/spirv_msl.hpp
++++ b/spirv_msl.hpp
+@@ -1377,6 +1377,7 @@ protected:
+ 
+ 	void emit_argument_buffer_aliased_descriptor(const SPIRVariable &aliased_var,
+ 	                                             const SPIRVariable &base_var);
++	void emit_argument_buffer_aliased_sampler(const SPIRVariable &aliased_var, const SPIRVariable &base_var);
+ 
+ 	void analyze_argument_buffers();
+ 	bool descriptor_set_is_argument_buffer(uint32_t desc_set) const;
+-- 
+2.55.0.windows.4
+

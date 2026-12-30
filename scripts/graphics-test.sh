@@ -7,17 +7,16 @@ cp "$dir/bin/wineloader" "$dir/bin/DockName" # the name in the Dock is the name 
 WINEDLLOVERRIDES="mscoree,mshtml=" "$dir/bin/wineloader" wineboot -i >/dev/null 2>&1; "$dir/bin/wineserver" -w
 cp "$4" "$WINEPREFIX/drive_c/icon.png"; export APP_ICON_PNG='C:\icon.png'
 cd "$t"; export WINEDLLOVERRIDES="mscoree,mshtml=;d3d9=n"
-run() { # <argument buffers 0/1> <seconds>
-  echo "== Metal argument buffers: $1 =="
-  MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS=$1 "$dir/bin/DockName" Test.exe "$2" > "out$1.txt" 2>&1 & local p=$!
+run() { # <name> <seconds>
+  "$dir/bin/DockName" Test.exe "$2" > "out$1.txt" 2>&1 & local p=$!
   for i in $(seq 60); do
     kill -0 $p 2>/dev/null || break
-    grep -q '^shadow' "out$1.txt" && [ -z "${shot:-}" ] && [ "$1" = 0 ] && { shot=1; sleep 4; screencapture -x "$pictures/screen.png"; ps -axo command | grep -iE 'DockName|Test.exe' | grep -v grep
-      osascript -e 'tell application "System Events" to get name of every process whose background only is false' 2>&1; lsappinfo list 2>/dev/null | grep -iE -A6 'DockName|wine|Test' | head -30; }
+    grep -q '^shadow' "out$1.txt" && [ -z "${shot:-}" ] && { shot=1; sleep 4; screencapture -x "$pictures/screen.png"; ps -axo command | grep -iE 'DockName|Test.exe' | grep -v grep
+      lsappinfo list 2>/dev/null | grep -iE -A6 'DockName|wine|Test' | head -30; }
     sleep 1
   done
-  "$dir/bin/wineserver" -k 2>/dev/null; cat "out$1.txt" | cut -c1-300 | head -60; echo
+  "$dir/bin/wineserver" -k 2>/dev/null; cat "out$1.txt" | cut -c1-300 | head -90; echo
 }
-run 1 0; run 0 12
+run 1 12
 rm "$dir/bin/DockName"
-grep -q D3D9_OK out0.txt
+grep -q D3D9_OK out1.txt

@@ -13,7 +13,7 @@ static int fail(const char *what, HRESULT hr) { printf("FAILED %s %08lx\n", what
 static void state(void) {
     int i; IDirect3DDevice9_SetRenderState(dev, D3DRS_LIGHTING, FALSE); IDirect3DDevice9_SetRenderState(dev, D3DRS_ZENABLE, FALSE); IDirect3DDevice9_SetRenderState(dev, D3DRS_CULLMODE, D3DCULL_NONE);
     IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1); IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-    for (i = 0; i < 4; i++) { IDirect3DDevice9_SetSamplerState(dev, i, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR); IDirect3DDevice9_SetSamplerState(dev, i, D3DSAMP_MINFILTER, D3DTEXF_LINEAR); }
+    for (i = 0; i < 4; i++) { IDirect3DDevice9_SetSamplerState(dev, i, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR); IDirect3DDevice9_SetSamplerState(dev, i, D3DSAMP_MINFILTER, D3DTEXF_LINEAR); { float bias = -0.5f; IDirect3DDevice9_SetSamplerState(dev, i, D3DSAMP_MIPMAPLODBIAS, *(DWORD *)&bias); } }
 }
 static void fill(D3DLOCKED_RECT r, DWORD c) { int x, y; for (y = 0; y < 4; y++) for (x = 0; x < 4; x++) ((DWORD *)((char *)r.pBits + y * r.Pitch))[x] = c; }
 static IDirect3DTexture9 *picture(DWORD c) {

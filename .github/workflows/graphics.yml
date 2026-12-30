@@ -1,5 +1,5 @@
 name: graphics
-# Rebuilds only DXVK and the Windows half of Wine's Mac driver, and packs them with the Wine of an earlier build.
+# Rebuilds only DXVK, MoltenVK and the Windows half of Wine's Mac driver, and packs them with the Wine of an earlier build.
 on:
   workflow_dispatch:
     inputs:
@@ -27,8 +27,20 @@ jobs:
       - run: bash scripts/fetch.sh sources/wine && bash scripts/patch-wine.sh && bash scripts/build-winemac.sh
       - uses: actions/upload-artifact@v4
         with: { name: winemac, path: work/winemac }
+  moltenvk:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with: { path: work/moltenvk, key: "moltenvk-${{ hashFiles('scripts/build-moltenvk.sh', 'patches/*') }}" }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-moltenvk.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: moltenvk, path: work/moltenvk }
   bundle:
-    needs: [dxvk, winemac]
+    needs: [dxvk, winemac, moltenvk]
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -41,9 +53,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: winemac, path: work/winemac }
       - uses: actions/download-artifact@v4
+        with: { name: moltenvk, path: work/moltenvk }
+      - uses: actions/download-artifact@v4
         with: { name: wine-unbundled, path: work, run-id: "${{ inputs.wine_run }}", github-token: "${{ github.token }}" }
       - run: softwareupdate --install-rosetta --agree-to-license || true
-      - run: tar xJf work/install.tar.xz -C work && bash scripts/bundle.sh
+      - run: tar xJf work/install.tar.xz -C work && cp work/moltenvk/libMoltenVK.dylib work/deps/lib/ && bash scripts/bundle.sh
       - run: bash scripts/graphics-test.sh work/bundle/lunar-wine work/test/d3d9-test.exe work/pictures test/icon.png
       - if: always()
         run: bash scripts/pack.sh
