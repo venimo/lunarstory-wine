@@ -6,6 +6,7 @@ out="$WORK/bundle/lunar-wine"; rm -rf "$WORK/bundle"; mkdir -p "$out/licenses" "
 cp -R "$WORK/install/." "$out/"
 rm -rf "$out/include" "$out/share/man" "$out/share/applications"
 cp "$WORK/dxvk/"* "$out/dxvk/"
+[ ! -f "$WORK/winemac/winemac.drv" ] || cp "$WORK/winemac/winemac.drv" "$out/lib/wine/x86_64-windows/winemac.drv"
 own() { otool -L "$1" | awk 'NR>1{print $1}' | grep -E "work/deps/|^/usr/local/|^/opt/" || true; }
 add() { # libraries keep the name other libraries ask for, so no symlinks are needed
   local name dep; name="$(basename "$1")"

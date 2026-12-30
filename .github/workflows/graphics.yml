@@ -1,5 +1,5 @@
 name: graphics
-# Rebuilds only DXVK and packs it with the Wine of an earlier build.
+# Rebuilds only DXVK and the Windows half of Wine's Mac driver, and packs them with the Wine of an earlier build.
 on:
   workflow_dispatch:
     inputs:
@@ -18,8 +18,17 @@ jobs:
         with: { name: dxvk, path: work/dxvk }
       - uses: actions/upload-artifact@v4
         with: { name: test, path: work/test }
+  winemac:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -qy --no-install-recommends gcc-mingw-w64-x86-64-posix bison flex gcc make
+      - run: bash scripts/fetch.sh sources/wine && bash scripts/patch-wine.sh && bash scripts/build-winemac.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: winemac, path: work/winemac }
   bundle:
-    needs: dxvk
+    needs: [dxvk, winemac]
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -30,12 +39,17 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: test, path: work/test }
       - uses: actions/download-artifact@v4
+        with: { name: winemac, path: work/winemac }
+      - uses: actions/download-artifact@v4
         with: { name: wine-unbundled, path: work, run-id: "${{ inputs.wine_run }}", github-token: "${{ github.token }}" }
       - run: softwareupdate --install-rosetta --agree-to-license || true
       - run: tar xJf work/install.tar.xz -C work && bash scripts/bundle.sh
-      - run: bash scripts/graphics-test.sh work/bundle/lunar-wine work/test/d3d9-test.exe
+      - run: bash scripts/graphics-test.sh work/bundle/lunar-wine work/test/d3d9-test.exe work/pictures test/icon.png
       - if: always()
         run: bash scripts/pack.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "lunar-wine-${{ matrix.os }}", path: work/lunar-wine-macos.tar.xz, compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "pictures-${{ matrix.os }}", path: work/pictures }

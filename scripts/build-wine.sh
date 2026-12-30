@@ -4,6 +4,7 @@
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 [ "$(uname -m)" = x86_64 ] || { echo "Run this in an x86_64 shell"; exit 1; }
+bash "$REPO/scripts/patch-wine.sh"
 brew="$(brew --prefix)"
 export PATH="$brew/opt/bison/bin:$PATH"
 export PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig"
