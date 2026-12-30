@@ -1,0 +1,33 @@
+name: scene
+# Runs the steps of a 3D scene with the finished package of an earlier graphics run.
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: Run number of the graphics build, required: true, type: string }
+permissions: { contents: read, actions: read }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -qy --no-install-recommends gcc-mingw-w64-x86-64-posix && x86_64-w64-mingw32-gcc -O2 test/scene.c -o scene.exe -ld3d9 -lgdi32
+      - uses: actions/upload-artifact@v4
+        with: { name: scene, path: scene.exe }
+  scene:
+    needs: build
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: scene, path: t }
+      - uses: actions/download-artifact@v4
+        with: { name: lunar-wine-macos-15, run-id: "${{ inputs.run }}", github-token: "${{ github.token }}" }
+      - run: |
+          [ "$(uname -m)" = x86_64 ] || softwareupdate --install-rosetta --agree-to-license || true
+          tar xJf lunar-wine-macos.tar.xz; d="$PWD/lunar-wine"; cp "$d/dxvk/d3d9.dll" t/; cd t
+          export WINEPREFIX="$PWD/prefix" WINEDEBUG=err+all,fixme-all DYLD_FALLBACK_LIBRARY_PATH="$d/lib:/usr/lib" DXVK_LOG_LEVEL=warn DXVK_LOG_PATH=none MVK_CONFIG_LOG_LEVEL=1 WINEDLLPATH="$d/lib/wine"
+          WINEDLLOVERRIDES="mscoree,mshtml=" "$d/bin/wineloader" wineboot -i >/dev/null 2>&1; "$d/bin/wineserver" -w
+          export WINEDLLOVERRIDES="mscoree,mshtml=;d3d9=n"
+          for m in 2 0; do echo "== fast math $m =="; MVK_CONFIG_FAST_MATH_ENABLED=$m "$d/bin/wineloader" scene.exe > o$m.txt 2>&1 & p=$!; for i in $(seq 90); do kill -0 $p 2>/dev/null || break; sleep 1; done; "$d/bin/wineserver" -k; cut -c1-260 o$m.txt | head -150; done
+          grep -q SCENE_OK o2.txt
