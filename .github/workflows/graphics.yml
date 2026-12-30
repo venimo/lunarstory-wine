@@ -1,0 +1,41 @@
+name: graphics
+# Rebuilds only DXVK and packs it with the Wine of an earlier build.
+on:
+  workflow_dispatch:
+    inputs:
+      wine_run: { description: Run number of the build with the Wine to use, required: true, type: string }
+permissions: { contents: read, actions: read }
+jobs:
+  dxvk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -qy --no-install-recommends g++-mingw-w64-x86-64-posix meson ninja-build glslang-tools
+      - run: bash scripts/fetch.sh sources/dxvk && bash scripts/patch-dxvk.sh && bash scripts/build-dxvk.sh
+      - run: mkdir -p work/test && x86_64-w64-mingw32-gcc -O2 test/d3d9.c -o work/test/d3d9-test.exe -ld3d9 -lgdi32
+      - uses: actions/upload-artifact@v4
+        with: { name: dxvk, path: work/dxvk }
+      - uses: actions/upload-artifact@v4
+        with: { name: test, path: work/test }
+  bundle:
+    needs: dxvk
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: dxvk, path: work/dxvk }
+      - uses: actions/download-artifact@v4
+        with: { name: test, path: work/test }
+      - uses: actions/download-artifact@v4
+        with: { name: wine-unbundled, path: work, run-id: "${{ inputs.wine_run }}", github-token: "${{ github.token }}" }
+      - run: softwareupdate --install-rosetta --agree-to-license || true
+      - run: tar xJf work/install.tar.xz -C work && bash scripts/bundle.sh
+      - run: bash scripts/graphics-test.sh work/bundle/lunar-wine work/test/d3d9-test.exe
+      - if: always()
+        run: bash scripts/pack.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "lunar-wine-${{ matrix.os }}", path: work/lunar-wine-macos.tar.xz, compression-level: 0 }

@@ -1,9 +1,6 @@
 name: build
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [scripts/**, .github/**]
 permissions:
   contents: read
 concurrency:
@@ -18,6 +15,7 @@ jobs:
       - timeout-minutes: 8
         run: sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -qy --no-install-recommends g++-mingw-w64-x86-64-posix meson ninja-build glslang-tools
       - run: bash scripts/fetch.sh sources/dxvk
+      - run: bash scripts/patch-dxvk.sh
       - run: bash scripts/build-dxvk.sh
       - uses: actions/upload-artifact@v4
         with: { name: dxvk, path: work/dxvk, if-no-files-found: error }

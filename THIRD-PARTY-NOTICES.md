@@ -1,6 +1,7 @@
 # Third-party notices
 
 Wine runs as a separate program; its source is unmodified apart from the generated `distversion.h` in `scripts/`.
+DXVK is changed by `scripts/patch-dxvk.sh`.
 A release of the runtime must include the exact source archive it was built from.
 
 | Component | Licence | Source |
