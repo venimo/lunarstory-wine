@@ -1,0 +1,28 @@
+name: intel-mvk
+# Where MoltenVK stops on an Intel Mac, without Wine.
+on: { workflow_dispatch: { inputs: { run: { required: true, type: string } } } }
+permissions: { actions: read }
+jobs:
+  mvk:
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: lunar-wine-macos-15, run-id: "${{ inputs.run }}", github-token: "${{ github.token }}" }
+      - run: |
+          set +e; mkdir w; tar xJf lunar-wine-macos.tar.xz -C w --strip-components 1 
+          cat > m.m <<'C'
+          #import <Metal/Metal.h>
+          #include <dlfcn.h>
+          #include <stdint.h>
+          typedef struct { int sType; const void *next; uint32_t flags; const void *app; uint32_t nl; const char *const *l; uint32_t ne; const char *const *e; } CI;
+          int main(int c, char **v) { setbuf(stdout, NULL);
+            for (id<MTLDevice> d in MTLCopyAllDevices()) { printf("DEVICE %s registry %llx lowpower %d headless %d mac2 %d metal3 %d tier %d counters %lu\n", d.name.UTF8String, d.registryID, d.lowPower, d.headless, [d supportsFamily:MTLGPUFamilyMac2], [d supportsFamily:MTLGPUFamilyMetal3], (int)d.argumentBuffersSupport, (unsigned long)d.counterSets.count); }
+            void *h = dlopen(v[1], RTLD_NOW); if (!h) { puts(dlerror()); return 1; }
+            int (*ci)(CI *, void *, void **) = dlsym(h, "vkCreateInstance"); int (*en)(void *, uint32_t *, void **) = dlsym(h, "vkEnumeratePhysicalDevices");
+            CI i = {1}; void *inst = 0, *p[8]; uint32_t n = 8; int r = ci(&i, 0, &inst); printf("INSTANCE %d\n", r); r = en(inst, &n, p); printf("GPUS %d, %u\n", r, n); return 0; }
+          C
+          clang -fno-objc-arc -g m.m -framework Metal -framework Foundation -o m || exit 1
+          export MVK_CONFIG_LOG_LEVEL=2; ./m w/lib/libMoltenVK.dylib 2>&1 | grep -v '	VK_' | tail -50; echo "RESULT ${PIPESTATUS[0]}"
+          codesign -s - -f m 2>/dev/null; lldb -b -o run -k 'bt 30' -k 'quit' -- ./m w/lib/libMoltenVK.dylib 2>&1 | grep -E 'stop reason|frame #|Assert|assert|reason' | cut -c1-260
