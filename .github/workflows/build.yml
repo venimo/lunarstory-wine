@@ -15,7 +15,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -q && sudo apt-get install -qy g++-mingw-w64-x86-64-posix meson ninja-build glslang-tools
+      - timeout-minutes: 8
+        run: sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -qy --no-install-recommends g++-mingw-w64-x86-64-posix meson ninja-build glslang-tools
       - run: bash scripts/fetch.sh sources/dxvk
       - run: bash scripts/build-dxvk.sh
       - uses: actions/upload-artifact@v4
@@ -25,7 +26,8 @@ jobs:
     timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
-      - run: brew install bison mingw-w64 llvm lld gettext pkgconf freetype gnutls molten-vk
+      - timeout-minutes: 30
+        run: brew install bison mingw-w64 llvm lld gettext pkgconf freetype gnutls molten-vk
       - run: bash scripts/fetch.sh sources/wine
       - run: bash scripts/build-wine.sh
       - run: tar cJf work/install.tar.xz -C work install
