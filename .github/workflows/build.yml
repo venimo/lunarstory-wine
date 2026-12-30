@@ -1,0 +1,59 @@
+name: build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/**, .github/**]
+permissions:
+  contents: read
+concurrency:
+  group: build
+  cancel-in-progress: true
+jobs:
+  dxvk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -qy g++-mingw-w64-x86-64-posix meson ninja-build glslang-tools
+      - run: bash scripts/fetch.sh sources/dxvk
+      - run: bash scripts/build-dxvk.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: dxvk, path: work/dxvk, if-no-files-found: error }
+  wine:
+    runs-on: macos-15-intel
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install bison mingw-w64 llvm lld gettext pkgconf freetype gnutls molten-vk
+      - run: bash scripts/fetch.sh sources/wine
+      - run: bash scripts/build-wine.sh
+      - run: tar cJf work/install.tar.xz -C work install
+      - uses: actions/upload-artifact@v4
+        with: { name: wine-unbundled, path: work/install.tar.xz, retention-days: 7 }
+  bundle:
+    needs: [dxvk, wine]
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install freetype gnutls molten-vk
+      - uses: actions/download-artifact@v4
+        with: { name: dxvk, path: work/dxvk }
+      - uses: actions/download-artifact@v4
+        with: { name: wine-unbundled, path: work }
+      - run: tar xJf work/install.tar.xz -C work
+      - run: bash scripts/bundle.sh
+      - run: bash scripts/pack.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: lunar-wine-macos, path: work/lunar-wine-macos.tar.xz, compression-level: 0 }
+  test-apple-silicon:
+    needs: bundle
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: softwareupdate --install-rosetta --agree-to-license || true
+      - uses: actions/download-artifact@v4
+        with: { name: lunar-wine-macos }
+      - run: tar xJf lunar-wine-macos.tar.xz && bash scripts/smoke-test.sh lunar-wine
